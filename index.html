@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>wohnbot · Kriterien</title>
+<link rel="stylesheet" href="app.css">
+<script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main id="app">
+  <header class="masthead">
+    <p class="eyebrow">wohnbot</p>
+    <h1>Was suchen wir?</h1>
+    <p class="lede">Änderungen gelten ab der nächsten Abfrage. wohnbot prüft alles noch einmal, bevor er speichert.</p>
+  </header>
+
+  <p id="problem" class="problem" hidden></p>
+
+  <section id="search" class="block" hidden>
+    <h2>Suche</h2>
+    <div class="card" id="search-card"></div>
+  </section>
+
+  <section id="criteria" class="block" hidden>
+    <h2>Kriterien</h2>
+    <p class="hint">
+      <b>Muss</b> sortiert aus. <b>Wunsch</b> zählt für die Bewertung, mit Gewicht 1 bis 3.
+      <b>Darf nicht</b> sortiert aus, wenn es zutrifft.
+    </p>
+    <ol id="list" class="list"></ol>
+    <div class="adders">
+      <button type="button" class="ghost" id="add-data">+ Feste Angabe</button>
+      <button type="button" class="ghost" id="add-question">+ Frage an Claude</button>
+    </div>
+  </section>
+
+  <footer id="footer" class="footer" hidden>
+    <p id="status" class="status" aria-live="polite"></p>
+    <button type="button" id="save" class="primary">Speichern</button>
+  </footer>
+</main>
+</body>
+</html>
