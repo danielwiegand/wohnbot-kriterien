@@ -9,6 +9,9 @@
 
 const MAX_DATA = 4096;
 const MAX_CRITERIA = 40;
+const MAX_POINTS = 60;
+const MUENCHEN = [48.137, 11.575];
+const ART_RANK = { muss: 0, gern: 1, nicht: 2 };
 
 const FIELDS = {
   warmmiete: ['Warmmiete', 'zahl', '€'],
@@ -203,15 +206,25 @@ function fromDoc(doc) {
   const items = (doc.kriterium || []).map((k) => {
     const item = {
       name: k.name || '', art: k.art || 'muss', quelle: k.quelle || 'daten',
-      gewicht: k.gewicht || 1, frage: k.frage || '', rule: null, raw: null,
+      gewicht: k.gewicht || 1, frage: k.frage || '', rule: null, raw: null, gebiet: null,
     };
-    if (item.quelle === 'daten') {
+    if (Array.isArray(k.gebiet)) {
+      item.gebiet = k.gebiet.map((p) => [Number(p[0]), Number(p[1])]);
+    } else if (item.quelle === 'daten') {
       item.rule = parseRule(k.regel);
       if (!item.rule) item.raw = k.regel || '';   // unbekannte Form: als Text lassen
     }
     return item;
   });
-  return { suche, items };
+  return { suche, items: sortItems(items) };
+}
+
+// Reihenfolge ist für das Ergebnis egal: fest Muss, Wunsch, Darf nicht
+function sortItems(items) {
+  return items
+    .map((it, i) => [it, i])
+    .sort((a, b) => (ART_RANK[a[0].art] - ART_RANK[b[0].art]) || (a[1] - b[1]))
+    .map(([it]) => it);
 }
 
 // Liefert [doc, fehlerliste]; fehler = [{ where, text }]
@@ -244,7 +257,12 @@ function toDoc() {
     names.add(name.toLowerCase());
     const k = { name, art: it.art, quelle: it.quelle };
     if (it.art === 'gern') k.gewicht = it.gewicht;
-    if (it.quelle === 'daten') {
+    if (it.gebiet) {
+      if (it.gebiet.length < 3 || it.gebiet.length > MAX_POINTS) {
+        errors.push({ where, text: `${name || 'Gebiet'}: 3 bis ${MAX_POINTS} Ecken auf der Karte setzen` });
+      }
+      k.gebiet = it.gebiet.map(([lat, lon]) => [round5(lat), round5(lon)]);
+    } else if (it.quelle === 'daten') {
       if (it.raw !== null) {
         k.regel = it.raw.trim();
       } else {
@@ -261,6 +279,10 @@ function toDoc() {
   });
   if (kriterium.length > MAX_CRITERIA) errors.push({ where: 'list', text: `höchstens ${MAX_CRITERIA} Kriterien` });
   return [{ suche, kriterium }, errors];
+}
+
+function round5(n) {
+  return Math.round(n * 1e5) / 1e5;
 }
 
 function changed() {
@@ -301,7 +323,7 @@ function renderSearch() {
       radius.append(el('span', { class: 'unit', text: label }), input);
     }
   }
-  card.append(row('Zusätzlich im Umkreis um einen Punkt',
+  card.append(row('Auch im Umkreis um einen Punkt suchen (zusätzlich zu den Orten)',
     segmented([['nein', 'Nein'], ['ja', 'Ja']], radiusOn ? 'ja' : 'nein', (v) => {
       s.umkreis = v === 'ja' ? (s.umkreis || { lat: 48.1372, lon: 11.5755, km: 5 }) : undefined;
       renderSearch(); update();
@@ -344,6 +366,7 @@ function renderSearch() {
 }
 
 function kindLabel(it) {
+  if (it.gebiet) return 'Gebiet';
   if (it.quelle === 'daten') return 'feste Angabe';
   return 'Claude: ' + QUELLEN.find(([v]) => v === it.quelle)[1];
 }
@@ -351,12 +374,6 @@ function kindLabel(it) {
 function renderItem(it, i) {
   const li = el('li', { class: 'card item' });
   li.dataset.where = 'item' + i;
-  const n = state.items.length;
-  const move = (d) => {
-    const [x] = state.items.splice(i, 1);
-    state.items.splice(i + d, 0, x);
-    renderList(); update();
-  };
   const name = el('input', {
     class: 'name', value: it.name, maxlength: 40, placeholder: 'Name, z. B. Balkon',
     'aria-label': 'Name', oninput: (e) => { it.name = e.target.value; update(); },
@@ -364,15 +381,13 @@ function renderItem(it, i) {
   li.append(el('div', { class: 'head' },
     name,
     el('div', { class: 'tools' },
-      el('button', { type: 'button', class: 'icon', 'aria-label': 'nach oben', text: '↑', disabled: i === 0, onclick: () => move(-1) }),
-      el('button', { type: 'button', class: 'icon', 'aria-label': 'nach unten', text: '↓', disabled: i === n - 1, onclick: () => move(1) }),
       el('button', {
         type: 'button', class: 'icon del', 'aria-label': 'löschen', text: '✕',
         onclick: () => { state.items.splice(i, 1); renderList(); update(); },
       }))));
 
   const artRow = row(null, el('div', { class: 'inline' },
-    segmented(ARTEN, it.art, (v) => { it.art = v; renderList(); update(); }, 'art'),
+    segmented(ARTEN, it.art, (v) => { it.art = v; state.items = sortItems(state.items); renderList(); update(); }, 'art'),
     el('span', { class: 'kind', text: kindLabel(it) })));
   li.append(artRow);
 
@@ -389,7 +404,8 @@ function renderItem(it, i) {
       el('span', { class: 'unit', text: ['', 'nett', 'wichtig', 'sehr wichtig'][it.gewicht] }))));
   }
 
-  if (it.quelle === 'daten') li.append(renderRule(it));
+  if (it.gebiet) li.append(renderArea(it));
+  else if (it.quelle === 'daten') li.append(renderRule(it));
   else {
     li.append(row('Woraus Claude antwortet',
       segmented(QUELLEN, it.quelle, (v) => { it.quelle = v; renderList(); update(); })));
@@ -436,10 +452,96 @@ function renderRule(it) {
   return row('Regel', el('div', { class: 'rule' }, field, el('div', { class: 'cmp' }, parts)));
 }
 
+// ---------- Gebiet auf der Karte ----------
+
+let districts = null;   // Stadtbezirke München (Orientierung)
+
+async function loadDistricts() {
+  try {
+    const res = await fetch('stadtbezirke.json');
+    districts = (await res.json()).bezirke;
+  } catch (e) {
+    districts = [];
+  }
+}
+
+const maps = [];
+
+function renderArea(it) {
+  const box = el('div', { class: 'map' });
+  const count = el('span', { class: 'unit' });
+  const undo = el('button', { type: 'button', class: 'small', text: 'Letzte Ecke weg' });
+  const clear = el('button', { type: 'button', class: 'small', text: 'Neu zeichnen' });
+  const wrap = row('Gebiet',
+    el('span', { class: 'note', text: 'Tippe der Reihe nach auf die Ecken des Gebiets. Ecken lassen sich verschieben. Angebote mit verborgener Adresse nahe am Rand gelten als „offen“.' }),
+    box, el('div', { class: 'inline' }, undo, clear, count));
+  maps.push(() => drawMap(it, box, count, undo, clear));
+  return wrap;
+}
+
+function drawMap(it, box, count, undo, clear) {
+  if (typeof L === 'undefined') {
+    box.textContent = 'Karte nicht verfügbar.';
+    return;
+  }
+  const css = getComputedStyle(document.documentElement);
+  const teal = css.getPropertyValue('--teal').trim();
+  const sand = css.getPropertyValue('--sand').trim();
+  const map = L.map(box, { zoomControl: true, attributionControl: true, tap: true });
+  map.attributionControl.setPrefix(false);
+  // Kacheln von OpenStreetMap; die Farben dämpft app.css
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, minZoom: 9,
+    attribution: '© OpenStreetMap · Bezirke: LH München',
+  }).addTo(map);
+  for (const d of districts || []) {
+    L.polygon(d.ring.map(([lon, lat]) => [lat, lon]), {
+      color: sand, weight: 1, fill: false, interactive: false,
+    }).addTo(map);
+  }
+  const shape = L.polygon([], { color: teal, weight: 2.5, fillColor: teal, fillOpacity: 0.15, interactive: false }).addTo(map);
+  const corners = L.layerGroup().addTo(map);
+  const icon = L.divIcon({ className: 'corner', iconSize: [18, 18] });
+
+  function redraw() {
+    shape.setLatLngs(it.gebiet);
+    corners.clearLayers();
+    it.gebiet.forEach((p, idx) => {
+      const m = L.marker(p, { icon, draggable: true, keyboard: false });
+      m.on('drag', (e) => {
+        const ll = e.target.getLatLng();
+        it.gebiet[idx] = [ll.lat, ll.lng];
+        shape.setLatLngs(it.gebiet);
+      });
+      m.on('dragend', () => update());
+      corners.addLayer(m);
+    });
+    const n = it.gebiet.length;
+    count.textContent = n < 3 ? `${n} Ecken – mindestens 3` : `${n} Ecken`;
+    undo.disabled = !n;
+    clear.disabled = !n;
+  }
+
+  map.on('click', (e) => {
+    if (it.gebiet.length >= MAX_POINTS) return;
+    it.gebiet.push([e.latlng.lat, e.latlng.lng]);
+    redraw(); update();
+  });
+  undo.addEventListener('click', () => { it.gebiet.pop(); redraw(); update(); });
+  clear.addEventListener('click', () => { it.gebiet.length = 0; redraw(); update(); });
+
+  if (it.gebiet.length >= 3) map.fitBounds(L.latLngBounds(it.gebiet), { padding: [20, 20] });
+  else map.setView(MUENCHEN, 11);
+  redraw();
+}
+
 function renderList() {
+  maps.length = 0;
   document.getElementById('list').replaceChildren(...state.items.map(renderItem));
+  for (const draw of maps) draw();
   document.getElementById('add-data').disabled = state.items.length >= MAX_CRITERIA;
   document.getElementById('add-question').disabled = state.items.length >= MAX_CRITERIA;
+  document.getElementById('add-area').disabled = state.items.length >= MAX_CRITERIA;
 }
 
 function update() {
@@ -491,6 +593,8 @@ async function start() {
     tg.setBackgroundColor && tg.setBackgroundColor(tg.colorScheme === 'dark' ? '#1d1c1a' : '#fbf8f3');
     tg.ready();
     tg.expand();
+    // sonst schließt ein Wisch nach unten auf der Karte die Seite
+    if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
   } else if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) {
     document.documentElement.dataset.theme = 'dark';
   }
@@ -507,6 +611,7 @@ async function start() {
     fail('Die Kriterien ließen sich nicht lesen. ' + (e && e.message ? e.message : ''));
     return;
   }
+  await loadDistricts();
   state = fromDoc(doc);
   const [von, bis] = String(state.suche.zeiten || '07:00-23:00').split('-');
   state.suche.zeit_von = von;
@@ -519,15 +624,22 @@ async function start() {
   renderSearch();
   renderList();
 
-  document.getElementById('add-data').addEventListener('click', () => {
-    state.items.push({ name: '', art: 'muss', quelle: 'daten', gewicht: 1, frage: '', rule: defaultRule('warmmiete'), raw: null });
+  const add = (item) => {
+    state.items = sortItems([...state.items, item]);
     renderList(); update();
-    document.querySelector('#list > li:last-child input.name').focus();
+    const li = document.querySelectorAll('#list > li')[state.items.indexOf(item)];
+    li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    li.querySelector('input.name').focus({ preventScroll: true });
+  };
+  const blank = { name: '', gewicht: 1, frage: '', rule: null, raw: null, gebiet: null };
+  document.getElementById('add-data').addEventListener('click', () => {
+    add({ ...blank, art: 'muss', quelle: 'daten', rule: defaultRule('warmmiete') });
   });
   document.getElementById('add-question').addEventListener('click', () => {
-    state.items.push({ name: '', art: 'gern', quelle: 'text', gewicht: 2, frage: '', rule: null, raw: null });
-    renderList(); update();
-    document.querySelector('#list > li:last-child input.name').focus();
+    add({ ...blank, art: 'gern', quelle: 'text', gewicht: 2 });
+  });
+  document.getElementById('add-area').addEventListener('click', () => {
+    add({ ...blank, name: 'Im Gebiet', art: 'muss', quelle: 'daten', gebiet: [] });
   });
   document.getElementById('save').addEventListener('click', save);
   if (inTelegram) {
