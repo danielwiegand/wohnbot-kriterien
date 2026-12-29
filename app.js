@@ -50,7 +50,8 @@ const RULE_RE = /^\s*([a-z_]+)\s*(?:(<=|>=|==|!=|<|>|in)\s*(.+?))?\s*$/;
 const GEOCODE_RE = /^\/de(\/[a-z0-9][a-z0-9_-]{0,60}){1,4}$/;
 
 const tg = window.Telegram && window.Telegram.WebApp;
-const inTelegram = Boolean(tg && tg.initData);
+// Über einen Tastatur-Knopf gestartet ist initData leer, daher platform prüfen.
+const inTelegram = Boolean(tg && tg.platform && tg.platform !== 'unknown');
 let state = null;      // { suche, items: [...] }
 let original = '';     // zum Erkennen von Änderungen
 
