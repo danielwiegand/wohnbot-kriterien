@@ -217,7 +217,9 @@ function fromDoc(doc) {
     }
     return item;
   });
-  return { suche, items: sortItems(items) };
+  // Fingerabdruck der Datei, unverändert zurück: so erkennt wohnbot alte Seiten
+  const stand = typeof doc.stand === 'string' ? doc.stand : null;
+  return { suche, items: sortItems(items), stand };
 }
 
 // Reihenfolge ist für das Ergebnis egal: fest Muss, Wunsch, Darf nicht
@@ -279,7 +281,9 @@ function toDoc() {
     return k;
   });
   if (kriterium.length > MAX_CRITERIA) errors.push({ where: 'list', text: `höchstens ${MAX_CRITERIA} Kriterien` });
-  return [{ suche, kriterium }, errors];
+  const doc = { suche, kriterium };
+  if (state.stand !== null) doc.stand = state.stand;
+  return [doc, errors];
 }
 
 function round5(n) {
