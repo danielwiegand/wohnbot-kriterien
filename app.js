@@ -372,8 +372,24 @@ function kindLabel(it) {
   return 'Claude: ' + QUELLEN.find(([v]) => v === it.quelle)[1];
 }
 
+// Sprünge per scrollIntoView statt href="#…": der Hash trägt die Daten.
+function jump(id) {
+  const target = document.getElementById(id);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderToc() {
+  const links = [['Suche', 'search']];
+  state.items.forEach((it, i) => links.push([it.name.trim() || '(ohne Namen)', 'item' + i, it]));
+  document.getElementById('toc-list').replaceChildren(...links.map(([text, id, it]) =>
+    el('li', null, el('button', {
+      type: 'button', class: 'toc-link' + (it ? ' art-' + it.art : ''), text,
+      onclick: () => jump(id),
+    }))));
+}
+
 function renderItem(it, i) {
-  const li = el('li', { class: 'card item' });
+  const li = el('li', { class: 'card item', id: 'item' + i });
   li.dataset.where = 'item' + i;
   const name = el('input', {
     class: 'name', value: it.name, maxlength: 40, placeholder: 'Name, z. B. Balkon',
@@ -416,6 +432,7 @@ function renderItem(it, i) {
         oninput: (e) => { it.frage = e.target.value; update(); },
       })));
   }
+  li.append(el('button', { type: 'button', class: 'top', text: '↑ nach oben', onclick: () => jump('toc') }));
   return li;
 }
 
@@ -551,6 +568,7 @@ function update() {
   for (const e of errors) {
     document.querySelectorAll(`[data-where="${e.where}"]`).forEach((n) => n.classList.add('bad'));
   }
+  renderToc();
   const status = document.getElementById('status');
   const dirty = changed();
   status.classList.toggle('err', errors.length > 0);
@@ -621,7 +639,7 @@ async function start() {
   state.suche.spielraum = state.suche.spielraum ?? 20;
   original = JSON.stringify(toDoc()[0]);
 
-  for (const id of ['search', 'criteria', 'footer']) document.getElementById(id).hidden = false;
+  for (const id of ['toc', 'search', 'criteria', 'footer']) document.getElementById(id).hidden = false;
   renderSearch();
   renderList();
 

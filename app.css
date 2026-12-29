@@ -169,3 +169,33 @@ button.small:disabled { opacity: .4; cursor: default; }
 .adders button.ghost { flex: 1 1 30%; }
 .map .leaflet-tile-pane { filter: grayscale(.85) sepia(.18) contrast(.92) brightness(1.04); }
 :root[data-theme="dark"] .map .leaflet-tile-pane { filter: grayscale(1) invert(.9) contrast(.85) brightness(.9); }
+
+/* Kriterien kompakter */
+.item { padding: 9px 12px; }
+.item .row { gap: 3px; padding: 6px 0; }
+.item .row:first-child { padding-top: 0; }
+.item input, .item select, .item textarea { padding: 6px 9px; }
+.item textarea { min-height: 52px; }
+.item .icon { width: 30px; height: 30px; }
+.item .seg { padding: 2px; }
+.item .seg button { padding: 4px 10px; }
+.item .dots button { width: 22px; height: 22px; }
+.list { gap: 8px; }
+.item .head + .row { border-top: 0; padding-top: 6px; }
+
+/* Inhaltsverzeichnis und Sprünge */
+.toc { margin-top: 20px; padding: 10px 12px; }
+.toc-title { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.toc ol { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc-link, button.top {
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+  font: inherit; font-size: 14px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+}
+.toc-link.art-muss { border-color: var(--teal); }
+.toc-link.art-nicht { border-color: var(--clay); }
+.toc-link.art-gern { border-color: var(--sand); }
+button.top {
+  display: block; margin: 4px 0 0 auto; border: 0; background: none;
+  color: var(--teal); font-size: 13px; padding: 2px 4px;
+}
+#toc, .item, #search { scroll-margin-top: 12px; }

@@ -7,10 +7,10 @@
 <meta name="referrer" content="strict-origin">
 <title>wohnbot · Kriterien</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
 <script src="vendor/leaflet/leaflet.js" defer></script>
-<script src="app.js?v=4" defer></script>
+<script src="app.js?v=5" defer></script>
 </head>
 <body>
 <main id="app">
@@ -21,6 +21,11 @@
   </header>
 
   <p id="problem" class="problem" hidden></p>
+
+  <nav id="toc" class="toc card" aria-label="Inhalt" hidden>
+    <p class="toc-title">Inhalt</p>
+    <ol id="toc-list"></ol>
+  </nav>
 
   <section id="search" class="block" hidden>
     <h2>Suche</h2>
