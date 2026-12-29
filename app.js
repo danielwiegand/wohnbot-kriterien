@@ -246,6 +246,8 @@ function toDoc() {
     suche.umkreis = { lat: u.lat, lon: u.lon, km: u.km };
   }
   if (!orte.length && !s.umkreis) errors.push({ where: 'orte', text: 'Ort oder Umkreis angeben' });
+  // Orts-IDs bei Kleinanzeigen; fehlt der Wert, nimmt wohnbot München
+  if (Array.isArray(s.kleinanzeigen)) suche.kleinanzeigen = s.kleinanzeigen;
   suche.takt_minuten = s.takt_minuten;
   if (!(s.zeit_von && s.zeit_bis)) errors.push({ where: 'zeiten', text: 'Zeiten fehlen' });
   suche.zeiten = `${s.zeit_von}-${s.zeit_bis}`;
@@ -333,6 +335,14 @@ function renderSearch() {
       s.umkreis = v === 'ja' ? (s.umkreis || { lat: 48.1372, lon: 11.5755, km: 5 }) : undefined;
       renderSearch(); update();
     }), radiusOn ? radius : null));
+
+  const kaOn = !Array.isArray(s.kleinanzeigen) || s.kleinanzeigen.length > 0;
+  card.append(row('Auch bei Kleinanzeigen suchen (München)',
+    segmented([['nein', 'Nein'], ['ja', 'Ja']], kaOn ? 'ja' : 'nein', (v) => {
+      // „Ja“ ohne eigene IDs: Voreinstellung von wohnbot (München)
+      s.kleinanzeigen = v === 'ja' ? undefined : [];
+      renderSearch(); update();
+    })));
 
   const takt = el('span', { class: 'unit' });
   const setTakt = () => { takt.textContent = `alle ${s.takt_minuten} Minuten`; };
